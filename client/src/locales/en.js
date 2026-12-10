@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -112,6 +113,18 @@ export default {
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
     quantity: 'Qty',
+    submitted: {
+      title: 'Submitted Restock Orders',
+      empty: 'No restock orders have been submitted yet.',
+      submittedOn: 'Submitted',
+      leadTime: 'Delivery lead time: {days} days',
+      expectedDelivery: 'Expected delivery',
+      totalCost: 'Total cost',
+      budget: 'Budget',
+      status: 'Status',
+      items: 'Items',
+      loadError: 'Failed to load submitted orders'
+    },
     table: {
       orderNumber: 'Order Number',
       orderId: 'Order ID',
@@ -309,6 +322,41 @@ export default {
     english: 'English',
     japanese: 'Japanese',
     selectLanguage: 'Select Language'
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Plan replenishment against forecasted demand within a budget',
+    budget: 'Restocking budget',
+    budgetMax: 'Full restock cost',
+    shortfallItems: 'Items below forecast',
+    totalCost: 'Total cost',
+    budgetRemaining: 'Budget remaining',
+    leadTime: 'Delivery lead time',
+    days: '{days} days',
+    recommendations: 'Recommended Purchases',
+    noShortfall: 'No items are below forecasted demand for the current filters.',
+    noRecommendations: 'The budget is too low to purchase any units. Increase the budget.',
+    partial: 'Partial',
+    full: 'Full',
+    placeOrder: 'Place Order',
+    submitting: 'Submitting...',
+    loadError: 'Failed to load demand forecasts',
+    submitError: 'Failed to place restock order',
+    success: 'Order {orderNumber} submitted. Delivery lead time: {days} days.',
+    table: {
+      item: 'Item',
+      sku: 'SKU',
+      forecast: 'Forecast',
+      onHand: 'On Hand',
+      shortfall: 'Shortfall',
+      quantity: 'Order Qty',
+      unitCost: 'Unit Cost',
+      lineCost: 'Line Cost',
+      leadTime: 'Lead Time (days)',
+      fill: 'Fill'
+    }
   },
 
   // Common

@@ -5,6 +5,46 @@
       <p>{{ t('orders.description') }}</p>
     </div>
 
+    <!-- Submitted restock orders (independent of the customer order filters) -->
+    <div class="card submitted-orders">
+      <div class="card-header">
+        <h3 class="card-title">{{ t('orders.submitted.title') }} ({{ sortedRestockOrders.length }})</h3>
+      </div>
+      <div v-if="restockLoading" class="loading">{{ t('common.loading') }}</div>
+      <div v-else-if="restockError" class="error">{{ restockError }}</div>
+      <div v-else-if="sortedRestockOrders.length === 0" class="empty-state">
+        {{ t('orders.submitted.empty') }}
+      </div>
+      <div v-else class="restock-list">
+        <div v-for="order in sortedRestockOrders" :key="order.order_number" class="restock-order">
+          <div class="restock-main">
+            <div class="restock-heading">
+              <strong>{{ order.order_number }}</strong>
+              <span class="badge info">{{ order.status }}</span>
+            </div>
+            <div class="restock-meta">
+              {{ t('orders.submitted.submittedOn') }}: {{ formatDateSafe(order.submitted_at) }}
+            </div>
+            <div class="restock-meta">
+              {{ t('orders.itemsCount', { count: (order.items || []).length }) }}:
+              {{ (order.items || []).map(i => translateProductName(i.name) + ' x' + i.quantity).join(', ') }}
+            </div>
+            <div class="restock-meta">
+              {{ t('orders.submitted.totalCost') }}: <strong>{{ formatMoney(order.total_cost) }}</strong>
+              <span class="meta-sep">|</span>
+              {{ t('orders.submitted.budget') }}: {{ formatMoney(order.budget) }}
+            </div>
+          </div>
+          <div class="restock-lead">
+            <div class="lead-time">{{ t('orders.submitted.leadTime', { days: order.lead_time_days }) }}</div>
+            <div class="restock-meta">
+              {{ t('orders.submitted.expectedDelivery') }}: {{ formatDateSafe(order.expected_delivery) }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
@@ -83,11 +123,12 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { formatCurrency } from '../utils/currency'
 
 export default {
   name: 'Orders',
   setup() {
-    const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
+    const { t, currentLocale, currentCurrency, translateProductName, translateCustomerName } = useI18n()
 
     const currencySymbol = computed(() => {
       return currentCurrency.value === 'JPY' ? '¥' : '$'
@@ -104,6 +145,42 @@ export default {
       selectedStatus,
       getCurrentFilters
     } = useFilters()
+
+    // Submitted restock orders
+    const restockOrders = ref([])
+    const restockLoading = ref(true)
+    const restockError = ref(null)
+
+    // Newest first; invalid dates sort last
+    const sortedRestockOrders = computed(() => {
+      const time = (o) => {
+        const d = new Date(o.submitted_at)
+        return isNaN(d.getTime()) ? -Infinity : d.getTime()
+      }
+      return [...restockOrders.value].sort((a, b) => time(b) - time(a))
+    })
+
+    const loadRestockOrders = async () => {
+      try {
+        restockLoading.value = true
+        restockError.value = null
+        restockOrders.value = await api.getRestockOrders()
+      } catch (err) {
+        restockError.value = t('orders.submitted.loadError') + ': ' + err.message
+      } finally {
+        restockLoading.value = false
+      }
+    }
+
+    const formatMoney = (amount) => formatCurrency(Number(amount) || 0, currentCurrency.value)
+
+    // Validates before formatting; returns a dash for missing/invalid dates
+    const formatDateSafe = (dateString) => {
+      const d = new Date(dateString)
+      if (!dateString || isNaN(d.getTime())) return '-'
+      const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
+      return d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+    }
 
     const loadOrders = async () => {
       try {
@@ -153,7 +230,10 @@ export default {
       })
     }
 
-    onMounted(loadOrders)
+    onMounted(() => {
+      loadOrders()
+      loadRestockOrders()
+    })
 
     return {
       t,
@@ -163,6 +243,11 @@ export default {
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
+      restockLoading,
+      restockError,
+      sortedRestockOrders,
+      formatMoney,
+      formatDateSafe,
       currencySymbol,
       translateProductName,
       translateCustomerName
@@ -172,6 +257,64 @@ export default {
 </script>
 
 <style scoped>
+/* Submitted restock orders */
+.submitted-orders {
+  margin-bottom: 1.5rem;
+}
+
+.restock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.restock-order {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.restock-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.375rem;
+  color: #0f172a;
+}
+
+.restock-meta {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.meta-sep {
+  margin: 0 0.5rem;
+  color: #cbd5e1;
+}
+
+.restock-lead {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.lead-time {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.empty-state {
+  padding: 1.5rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.938rem;
+}
+
 /* Fixed table layout to prevent column shifting */
 .orders-table {
   table-layout: fixed;
